@@ -166,4 +166,39 @@ $('download').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringif
  $('overfitReading').innerHTML=`<strong>Overfitting and checkpoint selection</strong><p>Validation cross-entropy is lowest at epoch ${minLoss.epoch} (${minLoss.val_loss.toFixed(3)}), then reaches ${last.val_loss.toFixed(3)} at epoch ${last.epoch}. Training accuracy reaches ${(100*last.train_accuracy).toFixed(2)}%, while validation macro F1 reaches ${last.val_macro_f1.toFixed(3)}. The project selects epoch ${standardTraining.selected_epoch} because clean validation macro F1 is the declared criterion. A criterion based on validation loss would select a different checkpoint.</p><p>The combination of very high training fit and rising validation loss is consistent with overfitting or increasingly confident held-out mistakes. The observed macro-F1 improvement shows why a single curve is insufficient to describe model behavior.</p>`;
 })();
 </script>
+
+<style id="inline-editor-style">
+#inline-editor{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:10000;background:#102f35;color:white;padding:12px 18px;border-radius:14px;box-shadow:0 5px 25px #0004;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:95vw;width:max-content;font:14px Arial}#inline-editor button{background:white;color:#143c40;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}#inline-editor span{max-width:350px}body.inline-editing [contenteditable]{outline:1px dashed #13877c;outline-offset:4px;cursor:text}body.inline-editing [contenteditable]:focus{outline:2px solid #13877c;background:#edfafa}body.inline-editing{padding-bottom:120px}
+</style>
+<script id="inline-editor-overrides" type="application/json">{}</script>
+<script id="inline-editor-runtime">
+(()=>{
+ const enabled=new URLSearchParams(location.search).get('edit')==='1';
+ const storageKey='satellite-text-draft-v1';
+ let edits=JSON.parse(document.getElementById('inline-editor-overrides').textContent||'{}');
+ if(enabled){try{edits={...edits,...JSON.parse(localStorage.getItem(storageKey)||'{}')}}catch{}}
+ let editing=false,busy=false;
+ const hash=s=>{let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return(n>>>0).toString(36)};
+ function apply(){if(busy)return;busy=true;
+ document.querySelectorAll('h1,h2,h3,h4,p,figcaption').forEach(el=>{
+ if(el.closest('#inline-editor,svg,table,pre,[role="tabpanel"],#coursePanel')||el.querySelector('button,input,select,svg,canvas')||!el.textContent.trim())return;
+ const key=el.dataset.textKey||(el.dataset.textKey=hash(el.tagName+'|'+el.textContent));
+ if(Object.hasOwn(edits,key)&&el.textContent!==edits[key]&&document.activeElement!==el)el.textContent=edits[key];
+ if(enabled&&editing)el.setAttribute('contenteditable','plaintext-only');else el.removeAttribute('contenteditable');
+ });busy=false;}
+ let timer;const observer=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(apply,80)});
+ observer.observe(document.body,{childList:true,subtree:true});apply();
+ if(!enabled)return;
+ const bar=document.createElement('div');bar.id='inline-editor';bar.innerHTML='<button id="edit-toggle">开始编辑</button><button id="edit-download">下载新版 HTML</button><button id="edit-reset">清除本机草稿</button><span id="edit-status">点击“开始编辑”，再点击虚线框中的文字。修改仅保存在本机。</span>';document.body.append(bar);
+ const status=t=>document.getElementById('edit-status').textContent=t;
+ document.getElementById('edit-toggle').onclick=()=>{editing=!editing;document.body.classList.toggle('inline-editing',editing);document.getElementById('edit-toggle').textContent=editing?'结束编辑':'开始编辑';apply();};
+ document.addEventListener('input',e=>{const el=e.target.closest('[data-text-key][contenteditable]');if(!el)return;edits[el.dataset.textKey]=el.textContent;try{localStorage.setItem(storageKey,JSON.stringify(edits));status('已保存到本机。下载 HTML 后，上传 GitHub 才会更新公开网页。')}catch{status('本机存储不可用，请下载 HTML 保存修改。')}});
+ document.getElementById('edit-download').onclick=()=>{
+ document.activeElement.blur();const clone=document.documentElement.cloneNode(true);clone.querySelector('#inline-editor').remove();clone.querySelector('body').classList.remove('inline-editing');clone.querySelectorAll('[contenteditable]').forEach(el=>el.removeAttribute('contenteditable'));
+ clone.querySelector('#inline-editor-overrides').textContent=JSON.stringify(edits).replace(/</g,'\\u003c');
+ const blob=new Blob(['<!DOCTYPE html>\n'+clone.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='index.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('已下载 index.html。将它上传到 GitHub 仓库覆盖原文件。');};
+ document.getElementById('edit-reset').onclick=()=>{if(!confirm('清除本机草稿并恢复已发布的文字？'))return;localStorage.removeItem(storageKey);location.reload();};
+})();
+</script>
+
 </body></html>
